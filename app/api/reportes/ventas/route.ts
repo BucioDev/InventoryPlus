@@ -79,139 +79,162 @@ export async function GET(req: Request) {
   }
 
   // =========================
-  // 💰 PROFIT BY LOCATION
-  // =========================
-  if (type === "profit" || type === "all") {
-    const profit = await prisma.order.groupBy({
-      by: ["location"],
-      _sum: { total: true, orderPrice: true },
-      where,
-    });
+// 📍 SALES BY LOCATION
+// =========================
+if (type === "byLocation" || type === "all") {
+  const orders = await prisma.order.findMany({
+    where,
+    select: {
+      id: true,
+      location: true,
+      total: true,
+      sellDate: true,
+      items: {
+        select: {
+          id: true,
+          description: true,
+          quantity: true,
+          priceAtSale: true,
+          product: {
+            select: {
+              name: true,
+              barcode: true,
+            },
+          },
+        },
+      },
+    },
+    orderBy: {
+      sellDate: "desc",
+    },
+  });
 
-    reports.profit = profit.map((r) => {
-      const totalSales = r._sum.total ?? 0;
-      const totalCost = r._sum.orderPrice ?? 0;
+  const locationMap: Record<string, any> = {};
 
-      return {
-        location: r.location ?? "Sin ubicación",
-        totalSales,
-        totalCost,
-        profit: totalSales - totalCost,
+  orders.forEach((order) => {
+    const location = order.location ?? "Sin ubicación";
+
+    if (!locationMap[location]) {
+      locationMap[location] = {
+        totalSales: 0,
+        orders: 0,
+        breakdown: [],
       };
-    });
-  }
+    }
 
-  // =========================
-  // 📍 SALES BY LOCATION
-  // =========================
-  if (type === "byLocation" || type === "all") {
-    const orders = await prisma.order.findMany({
-      where,
-      select: {
-        id: true,
-        location: true,
-        total: true,
-        sellDate: true,
-      },
-      orderBy: {
-        sellDate: "desc",
-      },
-    });
-  
-    const locationMap: Record<string, any> = {};
-  
-    orders.forEach((order) => {
-      const location = order.location ?? "Sin ubicación";
-  
-      if (!locationMap[location]) {
-        locationMap[location] = {
-          totalSales: 0,
-          orders: 0,
-          breakdown: [],
-        };
-      }
-  
-      locationMap[location].totalSales += order.total;
-      locationMap[location].orders += 1;
-  
-      locationMap[location].breakdown.push({
-        id: order.id,
-        date: order.sellDate,
-        total: order.total,
-      });
-    });
-  
-    reports.byLocation = Object.entries(locationMap).map(
-      ([location, data]: any) => ({
-        location,
-        totalSales: data.totalSales,
-        orders: data.orders,
-        breakdown: data.breakdown,
-      })
-    );
-  }
+    locationMap[location].totalSales += order.total;
+    locationMap[location].orders += 1;
 
-  // =========================
-  // 👤 SALES BY USER
-  // =========================
-  if (type === "byUser" || type === "all") {
-    const orders = await prisma.order.findMany({
-      where,
-      select: {
-        id: true,
-        userID: true,
-        total: true,
-        sellDate: true,
-      },
-      orderBy: {
-        sellDate: "desc",
-      },
+    locationMap[location].breakdown.push({
+      id: order.id,
+      date: order.sellDate,
+      total: order.total,
+      items: order.items.map((item) => ({
+        id: item.id,
+        description: item.description ?? item.product?.name ?? "Producto sin nombre",
+        barcode: item.product?.barcode ?? "N/A",
+        quantity: item.quantity,
+        priceAtSale: item.priceAtSale,
+        subtotal: item.quantity * item.priceAtSale,
+      })),
     });
-  
-    const userMap: Record<string, any> = {};
-  
-    orders.forEach((order) => {
-      const userID = order.userID;
-  
-      if (!userMap[userID]) {
-        userMap[userID] = {
-          totalSales: 0,
-          orders: 0,
-          breakdown: [],
-        };
-      }
-  
-      userMap[userID].totalSales += order.total;
-      userMap[userID].orders += 1;
-  
-      userMap[userID].breakdown.push({
-        id: order.id,
-        date: order.sellDate,
-        total: order.total,
-      });
-    });
-  
-    const userIds = Object.keys(userMap);
-  
-    const users = await prisma.user.findMany({
-      where: { id: { in: userIds } },
-      select: { id: true, firstName: true, lastName: true },
-    });
-  
-    const userNameMap = new Map(
-      users.map((u) => [u.id, `${u.firstName} ${u.lastName ?? ""}`])
-    );
-  
-    reports.byUser = Object.entries(userMap).map(
-      ([userID, data]: any) => ({
-        user: userNameMap.get(userID) ?? userID,
-        totalSales: data.totalSales,
-        orders: data.orders,
-        breakdown: data.breakdown,
-      })
-    );
-  }
+  });
 
+  reports.byLocation = Object.entries(locationMap).map(
+    ([location, data]: any) => ({
+      location,
+      totalSales: data.totalSales,
+      orders: data.orders,
+      breakdown: data.breakdown,
+    })
+  );
+}
+ // =========================
+// 👤 SALES BY USER
+// =========================
+if (type === "byUser" || type === "all") {
+  const orders = await prisma.order.findMany({
+    where,
+    select: {
+      id: true,
+      userID: true,
+      total: true,
+      sellDate: true,
+      items: {
+        select: {
+          id: true,
+          description: true,
+          quantity: true,
+          priceAtSale: true,
+          product: {
+            select: {
+              name: true,
+              barcode: true,
+            },
+          },
+        },
+      },
+    },
+    orderBy: {
+      sellDate: "desc",
+    },
+  });
+
+  const userMap: Record<string, any> = {};
+
+  orders.forEach((order) => {
+    const userID = order.userID;
+
+    if (!userMap[userID]) {
+      userMap[userID] = {
+        totalSales: 0,
+        orders: 0,
+        breakdown: [],
+      };
+    }
+
+    userMap[userID].totalSales += order.total;
+    userMap[userID].orders += 1;
+
+    userMap[userID].breakdown.push({
+      id: order.id,
+      date: order.sellDate,
+      total: order.total,
+      items: order.items.map((item) => ({
+        id: item.id,
+        description: item.description ?? item.product?.name ?? "Producto sin nombre",
+        barcode: item.product?.barcode ?? "N/A",
+        quantity: item.quantity,
+        priceAtSale: item.priceAtSale,
+        subtotal: item.quantity * item.priceAtSale,
+      })),
+    });
+  });
+
+  const userIds = Object.keys(userMap);
+
+  const users = await prisma.user.findMany({
+    where: { id: { in: userIds } },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+    },
+  });
+
+  const userNameMap = new Map(
+    users.map((u) => [u.id, `${u.firstName} ${u.lastName ?? ""}`])
+  );
+
+  reports.byUser = Object.entries(userMap).map(
+    ([userID, data]: any) => ({
+      user: userNameMap.get(userID) ?? userID,
+      totalSales: data.totalSales,
+      orders: data.orders,
+      breakdown: data.breakdown,
+    })
+  );
+}
   // =========================
   // 📈 SALES OVER TIME
   // =========================

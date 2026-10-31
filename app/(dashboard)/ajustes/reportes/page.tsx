@@ -298,7 +298,7 @@ function formatDate(date: Date | undefined) {
 
 
 
-async function printSalesReport(
+  async function printSalesReport(
     type = "all",
     startDate?: string,
     endDate?: string,
@@ -314,7 +314,13 @@ async function printSalesReport(
     if (startDate) url.searchParams.set("startDate", startDate);
     if (endDate) url.searchParams.set("endDate", endDate);
   
-    const data = await fetch(url).then((res) => res.json());
+    const response = await fetch(url);
+  
+    if (!response.ok) {
+      throw new Error("Error al obtener el reporte de ventas");
+    }
+  
+    const data = await response.json();
   
     const formatCurrency = (value: number) =>
       new Intl.NumberFormat("es-MX", {
@@ -325,181 +331,430 @@ async function printSalesReport(
     const formatDate = (date: string) =>
       new Date(date).toLocaleString("es-MX");
   
+    // =========================
+    // 🛒 SALE ITEMS
+    // =========================
+    const renderSaleItems = (items: any[] = []) => `
+      <table class="items-table">
+        <thead>
+          <tr>
+            <th>Descripción</th>
+            <th>Código de barras</th>
+            <th>Cantidad</th>
+            <th>Precio unitario</th>
+            <th>Subtotal</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${items
+            .map(
+              (item: any) => `
+                <tr>
+                  <td>${item.description ?? "Producto sin nombre"}</td>
+                  <td class="barcode">${item.barcode ?? "N/A"}</td>
+                  <td>${item.quantity}</td>
+                  <td>${formatCurrency(item.priceAtSale)}</td>
+                  <td>${formatCurrency(
+                    item.subtotal ??
+                      item.quantity * item.priceAtSale
+                  )}</td>
+                </tr>
+              `
+            )
+            .join("")}
+        </tbody>
+      </table>
+    `;
+  
+    // =========================
+    // 🧾 SALE BREAKDOWN
+    // =========================
+    const renderSaleBreakdown = (breakdown: any[] = []) =>
+      breakdown
+        .map(
+          (sale: any) => `
+            <div class="sale">
+              <div class="sale-header">
+                <h4>Venta #${sale.id}</h4>
+                <p>${formatCurrency(sale.total)}</p>
+              </div>
+  
+              <p class="sale-date">
+                <strong>Fecha:</strong>
+                ${sale.date ? formatDate(sale.date) : "Sin fecha"}
+              </p>
+  
+              ${renderSaleItems(sale.items)}
+            </div>
+          `
+        )
+        .join("");
+  
+    // =========================
+    // 🖨️ PRINT WINDOW
+    // =========================
     const printWindow = window.open("", "_blank");
+  
     if (!printWindow) return;
   
     printWindow.document.write(`
       <html>
         <head>
           <title>Reporte de Ventas</title>
+  
           <style>
-            body { font-family: Arial; padding: 30px; color: #111; }
-            h1 { text-align: center; margin-bottom: 5px; }
-            .subtitle { text-align: center; color: #666; margin-bottom: 30px; }
-            h2 { margin-top: 40px; border-bottom: 2px solid #eee; padding-bottom: 5px; }
-            table { width: 100%; border-collapse: collapse; margin-top: 15px; }
-            th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
-            th { background: #f5f5f5; }
-            .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-top: 20px; }
+            * {
+              box-sizing: border-box;
+            }
+  
+            body {
+              font-family: Arial, sans-serif;
+              padding: 30px;
+              color: #111;
+              font-size: 13px;
+            }
+  
+            h1 {
+              text-align: center;
+              margin-bottom: 5px;
+            }
+  
+            .subtitle {
+              text-align: center;
+              color: #666;
+              margin-bottom: 30px;
+            }
+  
+            h2 {
+              margin-top: 40px;
+              border-bottom: 2px solid #eee;
+              padding-bottom: 5px;
+              page-break-after: avoid;
+            }
+  
+            h3 {
+              margin-top: 25px;
+              margin-bottom: 8px;
+              page-break-after: avoid;
+            }
+  
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              margin-top: 15px;
+            }
+  
+            th,
+            td {
+              border: 1px solid #ddd;
+              padding: 10px;
+              text-align: left;
+            }
+  
+            th {
+              background: #f5f5f5;
+            }
+  
+            .summary {
+              display: grid;
+              grid-template-columns: repeat(3, 1fr);
+              gap: 15px;
+              margin-top: 20px;
+            }
+  
             .card {
               border: 1px solid #ddd;
               border-radius: 8px;
               padding: 15px;
               text-align: center;
             }
-            .card h3 { margin: 0; font-size: 14px; color: #666; }
-            .card p { margin: 5px 0 0; font-size: 18px; font-weight: bold; }
+  
+            .card h3 {
+              margin: 0;
+              font-size: 14px;
+              color: #666;
+            }
+  
+            .card p {
+              margin: 5px 0 0;
+              font-size: 18px;
+              font-weight: bold;
+            }
+  
+            /* =========================
+               SALE DETAILS
+            ========================= */
+  
+            .sale {
+              margin-bottom: 25px;
+              page-break-inside: avoid;
+            }
+  
+            .sale-header {
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              gap: 15px;
+              margin-bottom: 8px;
+              padding: 10px;
+              background: #f5f5f5;
+              border: 1px solid #ddd;
+            }
+  
+            .sale-header h4 {
+              margin: 0;
+              font-size: 13px;
+            }
+  
+            .sale-header p {
+              margin: 0;
+              font-weight: bold;
+            }
+  
+            .sale-date {
+              margin: 8px 0;
+            }
+  
+            /* =========================
+               PRODUCT TABLE
+            ========================= */
+  
+            .items-table {
+              width: 100%;
+              border-collapse: collapse;
+              margin: 10px 0 20px;
+              font-size: 11px;
+            }
+  
+            .items-table th,
+            .items-table td {
+              border: 1px solid #ddd;
+              padding: 7px;
+              text-align: left;
+            }
+  
+            .items-table th {
+              background: #f5f5f5;
+            }
+  
+            .items-table td:nth-child(2) {
+              word-break: break-all;
+            }
+  
+            .items-table td:nth-child(3),
+            .items-table td:nth-child(4),
+            .items-table td:nth-child(5) {
+              white-space: nowrap;
+            }
+  
+            .barcode {
+              font-size: 10px;
+            }
+  
+            /* =========================
+               PRINT
+            ========================= */
+  
+            @media print {
+              body {
+                padding: 10px;
+              }
+  
+              .sale {
+                page-break-inside: avoid;
+              }
+  
+              thead {
+                display: table-header-group;
+              }
+  
+              tr {
+                page-break-inside: avoid;
+              }
+  
+              h2,
+              h3 {
+                page-break-after: avoid;
+              }
+            }
           </style>
         </head>
+  
         <body>
           <h1>Reporte de Ventas</h1>
+  
           <div class="subtitle">
-            ${startDate ? formatDate(startDate) : ""} - ${endDate ? formatDate(endDate) : ""}
+            ${startDate ? formatDate(startDate) : ""}
+            -
+            ${endDate ? formatDate(endDate) : ""}
           </div>
+  
+          <!-- =========================
+               SUMMARY
+          ========================= -->
   
           ${
             data.summary
               ? `
-            <h2>Resumen General</h2>
-            <div class="summary">
-              <div class="card">
-                <h3>Ventas Totales</h3>
-                <p>${formatCurrency(data.summary.totalSales)}</p>
-              </div>
-              <div class="card">
-                <h3>Órdenes</h3>
-                <p>${data.summary.totalOrders}</p>
-              </div>
-              <div class="card">
-                <h3>Ganancia</h3>
-                <p>${formatCurrency(data.summary.profit)}</p>
-              </div>
-              <div class="card">
-                <h3>Gastos</h3>
-                <p>${formatCurrency(data.summary.totalExpenses)}</p>
-              </div>
-              <div class="card">
-                <h3>Ganancia Neta</h3>
-                <p>${formatCurrency(data.summary.netProfit)}</p>
-              </div>
-            </div>
-          `
+                <h2>Resumen General</h2>
+  
+                <div class="summary">
+                  <div class="card">
+                    <h3>Ventas Totales</h3>
+                    <p>${formatCurrency(data.summary.totalSales)}</p>
+                  </div>
+  
+                  <div class="card">
+                    <h3>Órdenes</h3>
+                    <p>${data.summary.totalOrders}</p>
+                  </div>
+  
+                  <div class="card">
+                    <h3>Ganancia</h3>
+                    <p>${formatCurrency(data.summary.profit)}</p>
+                  </div>
+  
+                  <div class="card">
+                    <h3>Gastos</h3>
+                    <p>${formatCurrency(data.summary.totalExpenses)}</p>
+                  </div>
+  
+                  <div class="card">
+                    <h3>Ganancia Neta</h3>
+                    <p>${formatCurrency(data.summary.netProfit)}</p>
+                  </div>
+                </div>
+              `
               : ""
           }
   
-          ${data.byLocation
-            ? `
-            <h2>Ventas por Sucursal (Detalle Completo)</h2>
-            ${data.byLocation
-              .map(
-                (loc: any) => `
-                <h3>${loc.location}</h3>
-                <p><strong>Total:</strong> ${formatCurrency(loc.totalSales)} | ${loc.orders} órdenes</p>
-          
-                <table>
-                  <tr>
-                    <th>Fecha y Hora</th>
-                    <th>Total</th>
-                  </tr>
-                  ${loc.breakdown
-                    .map(
-                      (b: any) => `
-                    <tr>
-                      <td>${b.date ? formatDate(b.date) : "Sin fecha"}</td>
-                      <td>${formatCurrency(b.total)}</td>
-                    </tr>
-                  `
-                    )
-                    .join("")}
-                </table>
+          <!-- =========================
+               SALES BY LOCATION
+          ========================= -->
+  
+          ${
+            data.byLocation
+              ? `
+                <h2>Ventas por Sucursal (Detalle Completo)</h2>
+  
+                ${data.byLocation
+                  .map(
+                    (loc: any) => `
+                      <h3>${loc.location}</h3>
+  
+                      <p>
+                        <strong>Total:</strong>
+                        ${formatCurrency(loc.totalSales)}
+                        |
+                        ${loc.orders} órdenes
+                      </p>
+  
+                      ${renderSaleBreakdown(loc.breakdown)}
+                    `
+                  )
+                  .join("")}
               `
-              )
-              .join("")}
-          `
-            : ""
+              : ""
           }
   
-          ${data.byUser
-            ? `
-            <h2>Ventas por Usuario (Detalle Completo)</h2>
-            ${data.byUser
-              .map(
-                (user: any) => `
-                <h3>${user.user}</h3>
-                <p><strong>Total:</strong> ${formatCurrency(user.totalSales)} | ${user.orders} órdenes</p>
-          
-                <table>
-                  <tr>
-                    <th>Fecha y Hora</th>
-                    <th>Total</th>
-                  </tr>
-                  ${user.breakdown
-                    .map(
-                      (b: any) => `
-                    <tr>
-                      <td>${b.date ? formatDate(b.date) : "Sin fecha"}</td>
-                      <td>${formatCurrency(b.total)}</td>
-                    </tr>
-                  `
-                    )
-                    .join("")}
-                </table>
+          <!-- =========================
+               SALES BY USER
+          ========================= -->
+  
+          ${
+            data.byUser
+              ? `
+                <h2>Ventas por Usuario (Detalle Completo)</h2>
+  
+                ${data.byUser
+                  .map(
+                    (user: any) => `
+                      <h3>${user.user}</h3>
+  
+                      <p>
+                        <strong>Total:</strong>
+                        ${formatCurrency(user.totalSales)}
+                        |
+                        ${user.orders} órdenes
+                      </p>
+  
+                      ${renderSaleBreakdown(user.breakdown)}
+                    `
+                  )
+                  .join("")}
               `
-              )
-              .join("")}
-          `
-            : ""
+              : ""
           }
+  
+          <!-- =========================
+               PROFIT BY LOCATION
+          ========================= -->
   
           ${
             data.profit
               ? `
-            <h2>Ganancia por Sucursal</h2>
-            <table>
-              <tr>
-                <th>Sucursal</th>
-                <th>Ventas</th>
-                <th>Costo</th>
-                <th>Ganancia</th>
-              </tr>
-              ${data.profit
-                .map(
-                  (row: any) => `
-                <tr>
-                  <td>${row.location}</td>
-                  <td>${formatCurrency(row.totalSales)}</td>
-                  <td>${formatCurrency(row.totalCost)}</td>
-                  <td>${formatCurrency(row.profit)}</td>
-                </tr>
+                <h2>Ganancia por Sucursal</h2>
+  
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Sucursal</th>
+                      <th>Ventas</th>
+                      <th>Costo</th>
+                      <th>Ganancia</th>
+                    </tr>
+                  </thead>
+  
+                  <tbody>
+                    ${data.profit
+                      .map(
+                        (row: any) => `
+                          <tr>
+                            <td>${row.location}</td>
+                            <td>${formatCurrency(row.totalSales)}</td>
+                            <td>${formatCurrency(row.totalCost)}</td>
+                            <td>${formatCurrency(row.profit)}</td>
+                          </tr>
+                        `
+                      )
+                      .join("")}
+                  </tbody>
+                </table>
               `
-                )
-                .join("")}
-            </table>
-          `
               : ""
           }
+  
+          <!-- =========================
+               SALES OVER TIME
+          ========================= -->
   
           ${
             data.timeSeries
               ? `
-            <h2>Ventas por Fecha</h2>
-            <table>
-              <tr>
-                <th>Fecha</th>
-                <th>Total</th>
-              </tr>
-              ${data.timeSeries
-                .map(
-                  (row: any) => `
-                <tr>
-                  <td>${row.date}</td>
-                  <td>${formatCurrency(row.total)}</td>
-                </tr>
+                <h2>Ventas por Fecha</h2>
+  
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Fecha</th>
+                      <th>Total</th>
+                    </tr>
+                  </thead>
+  
+                  <tbody>
+                    ${data.timeSeries
+                      .map(
+                        (row: any) => `
+                          <tr>
+                            <td>${row.date}</td>
+                            <td>${formatCurrency(row.total)}</td>
+                          </tr>
+                        `
+                      )
+                      .join("")}
+                  </tbody>
+                </table>
               `
-                )
-                .join("")}
-            </table>
-          `
               : ""
           }
   
@@ -508,9 +763,9 @@ async function printSalesReport(
     `);
   
     printWindow.document.close();
+  
     printWindow.print();
   }
-
 
 async function printInventarioReport(
     selectedLocation2 = "all"
