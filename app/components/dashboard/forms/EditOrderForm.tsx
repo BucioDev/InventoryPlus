@@ -108,6 +108,7 @@ export default function EditOrderForm({data}: EditOrderProps){
         const [compatibility, setCompatibility] = useState<string[]>([]);
         const [products, setProducts] = useState<any[]>([]);
         const [categories, setCategories] = useState<Category[]>([]);
+        const [selectedCategory, setSelectedCategory] = useState("");
         const [subtotal, setSubtotal] = useState(0);
 
         const [paymentMethod, setPaymentMethod] = useState<string>(data.paymentmethod ?? "");
@@ -181,6 +182,7 @@ export default function EditOrderForm({data}: EditOrderProps){
                 const params = new URLSearchParams();
                 if (debouncedBarcode) params.append("barcode", debouncedBarcode);
                 if (debounceName) params.append("name", debounceName);
+                if (selectedCategory) params.append("categoryId", selectedCategory);
                 if (debouncedLocation) params.append("location", debouncedLocation);
                 compatibility.forEach(c => params.append("compatibility", c));
     
@@ -189,7 +191,23 @@ export default function EditOrderForm({data}: EditOrderProps){
                 setProducts(data);
             };
             fetchProducts();
-        }, [debouncedBarcode, debounceName, debouncedLocation, compatibility]);
+        }, [debouncedBarcode, debounceName, debouncedLocation, compatibility, selectedCategory]);
+
+        useEffect(() => {
+            const fetchCategories = async () => {
+                try {
+                    const res = await fetch("/api/categorias");
+                    if (!res.ok) throw new Error("No se pudieron obtener las categorías");
+        
+                    const data: Category[] = await res.json();
+                    setCategories(data);
+                } catch (err) {
+                    console.error("Error fetching categories:", err);
+                }
+            };
+        
+            fetchCategories();
+        }, []);
 
         useEffect(() => {
             if (data?.items?.length) {
@@ -255,27 +273,31 @@ export default function EditOrderForm({data}: EditOrderProps){
             }, 0);
           }
 
-        function handlePayment() {
+          function handlePayment() {
             const currentSubtotal = calculateDiscountedSubtotal();
             const received = parseFloat(cashReceived) || 0;
+        
+            // Amount already paid must be subtracted from the new order total
+            const remainingToPay = Math.max(currentSubtotal - paidDebt, 0);
+        
             let change = 0;
-            let debt = 0;
-            let paid = received;
-
+            let newPayment = 0;
+        
             if (paymentMethod === "efectivo") {
-              change = Math.max(received - currentSubtotal, 0);
-              paid = Math.min(received, currentSubtotal);
-              debt = Math.max(currentSubtotal - paid, 0);
+                change = Math.max(received - remainingToPay, 0);
+                newPayment = Math.min(received, remainingToPay);
             } else {
-              change = 0;
-              paid = Math.min(received, currentSubtotal);
-              debt = Math.max(currentSubtotal - paid, 0);
+                newPayment = Math.min(received, remainingToPay);
             }
-          
+        
+            const totalPaid = paidDebt + newPayment;
+            const debt = Math.max(currentSubtotal - totalPaid, 0);
+        
             setSubtotal(currentSubtotal);
+            setPaidDebt(totalPaid);
             setChangeAmount(change);
             setRemainingDebt(debt);
-          }
+        }
 
     return(
         <div className="mt-5 flex flex-col gap-6">
@@ -604,6 +626,19 @@ export default function EditOrderForm({data}: EditOrderProps){
                             onChange={(e) => setLocation(e.target.value)}
                             disabled={sessionInfo?.role === "vendor"}
                         />
+
+                <select
+                    value={selectedCategory}
+                    onChange={e => setSelectedCategory(e.target.value)}
+                    className="rounded border px-2 py-1 text-gray-900"
+                >
+                    <option value="">Todas las categorías</option>
+                    {categories.map(category => (
+                        <option key={category.id} value={category.id}>
+                            {category.name}
+                        </option>
+                    ))}
+                </select>
 
                         <select
                         value=""

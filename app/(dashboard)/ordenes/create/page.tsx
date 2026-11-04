@@ -76,6 +76,7 @@ export default function CreateOrderPage(){
         const [selectedCompatibility, setSelectedCompatibility] = useState("");
         const [products, setProducts] = useState<any[]>([]);
         const [categories, setCategories] = useState<Category[]>([]);
+        const [selectedCategory, setSelectedCategory] = useState("");
         const [paymentMethod, setPaymentMethod] = useState<string>("");
         const [subtotal, setSubtotal] = useState(0);
         const [changeAmount, setChangeAmount] = useState(0);
@@ -145,6 +146,7 @@ export default function CreateOrderPage(){
                 const params = new URLSearchParams();
                 if (debouncedBarcode) params.append("barcode", debouncedBarcode);
                 if (debounceName) params.append("name", debounceName);
+                if (selectedCategory) params.append("categoryId", selectedCategory);
                 if (debouncedLocation) params.append("location", debouncedLocation);
                 compatibility.forEach(c => params.append("compatibility", c));
     
@@ -152,8 +154,25 @@ export default function CreateOrderPage(){
                 const data = await res.json();
                 setProducts(data);
             };
+
             fetchProducts();
-        }, [debouncedBarcode, debounceName, debouncedLocation, compatibility]);
+        }, [debouncedBarcode, debounceName, debouncedLocation, compatibility, selectedCategory]);
+
+        useEffect(() => {
+            const fetchCategories = async () => {
+                try {
+                    const res = await fetch("/api/categorias");
+                    if (!res.ok) throw new Error("No se pudieron obtener las categorías");
+        
+                    const data: Category[] = await res.json();
+                    setCategories(data);
+                } catch (err) {
+                    console.error("Error fetching categories:", err);
+                }
+            };
+        
+            fetchCategories();
+        }, []);
 
         // Fetch Client 
         useEffect(() => {
@@ -541,6 +560,19 @@ export default function CreateOrderPage(){
                             onChange={(e) => setLocation(e.target.value)}
                             disabled={sessionInfo?.role === "vendor"}
                         />
+
+                    <select
+                    value={selectedCategory}
+                    onChange={e => setSelectedCategory(e.target.value)}
+                    className="rounded border px-2 py-1 text-gray-900"
+                >
+                    <option value="">Todas las categorías</option>
+                    {categories.map(category => (
+                        <option key={category.id} value={category.id}>
+                            {category.name}
+                        </option>
+                    ))}
+                </select>
 
                         <select
                         value=""

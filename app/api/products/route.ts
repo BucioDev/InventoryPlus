@@ -7,6 +7,7 @@ export async function GET(req: Request) {
   const barcode = searchParams.get("barcode") || "";
   const location = searchParams.get("location") || "";
   const compatibility = searchParams.getAll("compatibility");
+  const categoryId = searchParams.get("categoryId");
   const name = searchParams.get("name") || "";
 
   try {
@@ -36,6 +37,7 @@ export async function GET(req: Request) {
         AND: [
           { isDeleted: false },
           barcode ? { barcode: { contains: barcode, mode: "insensitive" } } : {},
+          categoryId ? { categoryId } : {},
           ...(name?.trim()
             ? name.trim().split(/\s+/).map((word) => ({
                 name: { contains: word, mode: "insensitive" as const },

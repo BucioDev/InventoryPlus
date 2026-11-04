@@ -49,6 +49,7 @@ export default function TablaProductos({role, local}:tabalProductosProps) {
     const [compatibility, setCompatibility] = useState<string[]>([]);
     const [products, setProducts] = useState<any[]>([]);
     const [categories, setCategories] = useState<Category[]>([]);
+    const [selectedCategory, setSelectedCategory] = useState("");
 
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 25;
@@ -76,6 +77,7 @@ export default function TablaProductos({role, local}:tabalProductosProps) {
           
             if (debouncedBarcode) params.append("barcode", debouncedBarcode);
             if (debounceName) params.append("name", debounceName);
+            if (selectedCategory) params.append("categoryId", selectedCategory);
           
             if (role === "vendor") {
               params.append("location", local);
@@ -97,7 +99,7 @@ export default function TablaProductos({role, local}:tabalProductosProps) {
             setCategories(data);
         }
         fetchCategories().then(fetchProducts);
-    }, [debouncedBarcode, debounceName, debouncedLocation, compatibility]);
+    }, [debouncedBarcode, debounceName, debouncedLocation, compatibility, selectedCategory]);
 
     // Add compatibility tag on Enter
     function handleCompatibilityAdd(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -194,6 +196,19 @@ export default function TablaProductos({role, local}:tabalProductosProps) {
                     disabled={role === "vendor"}
                     onChange={e => setLocation(e.target.value)}
                   />
+
+                    <select
+                    value={selectedCategory}
+                    onChange={e => setSelectedCategory(e.target.value)}
+                    className="rounded border px-2 py-1 text-gray-900"
+                >
+                    <option value="">Todas las categorías</option>
+                    {categories.map(category => (
+                        <option key={category.id} value={category.id}>
+                            {category.name}
+                        </option>
+                    ))}
+                </select>
       
                   <Input
                     placeholder="Escribe compatibilidad y presionar ENTER"
