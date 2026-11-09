@@ -175,24 +175,42 @@ export default function CreateOrderPage(){
         }, []);
 
         // Fetch Client 
+        const DEFAULT_CLIENT_ID = "e6311709-fedd-486d-bb45-9679e027403a";
+
         useEffect(() => {
             const fetchCliente = async () => {
-                const params = new URLSearchParams();
-                if (debounceCliente) params.append("phone", debounceCliente);
-                const res = await fetch(`/api/clientebyphone?${params.toString()}`);
-                const data: Cliente | null = await res.json();
-                if (data) {
-                    setNickname(data.nombre);
-                    setDescuento(Number(data.descuento));
-                    setCliente(data.id)
-                  } else {
+                if (!debounceCliente.trim()) {
                     setNickname("PUBLICO GENERAL");
                     setDescuento(0);
-                    setCliente("");
-                  }
-              };
-              fetchCliente();
-            }, [debounceCliente]);
+                    setCliente(DEFAULT_CLIENT_ID);
+                    return;
+                }
+
+                try {
+                    const params = new URLSearchParams();
+                    params.append("phone", debounceCliente);
+
+                    const res = await fetch(`/api/clientebyphone?${params.toString()}`);
+                    if (!res.ok) throw new Error("Error buscando cliente");
+
+                    const data: Cliente | null = await res.json();
+
+                    if (data) {
+                        setNickname(data.nombre);
+                        setDescuento(Number(data.descuento));
+                        setCliente(data.id);
+                    } else {
+                        setNickname("PUBLICO GENERAL");
+                        setDescuento(0);
+                        setCliente(DEFAULT_CLIENT_ID);
+                    }
+                } catch (error) {
+                    console.error(error);
+                }
+            };
+
+            fetchCliente();
+        }, [debounceCliente]);
 
 
     

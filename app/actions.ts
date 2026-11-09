@@ -828,7 +828,9 @@ export async function createOrder(prevState: unknown, formData: FormData) {
     const remainingDebt = getNumber(formData.get("remainingDebt"));
     const payReceived = getNumber(formData.get("pay_received"));
     const change = getNumber(formData.get("change"));
-    const clienteID = formData.get("clientID") as string;
+    const DEFAULT_CLIENT_ID = "e6311709-fedd-486d-bb45-9679e027403a";
+
+    const clienteID = formData.get("clientID")?.toString().trim() || DEFAULT_CLIENT_ID;
     const descuento = Number(formData.get("descuento")) || 0;
 
     // =====================================================
