@@ -181,13 +181,13 @@ export default function TablaProductos({role, local}:tabalProductosProps) {
                   <Input
                     placeholder="Buscar por Codigo de barras"
                     value={barcode}
-                    onChange={e => setBarcode(e.target.value)}
+                    onChange={e => setBarcode(e.target.value.trimStart())}
                   />
       
                   <Input
                     placeholder="Buscar por Nombre del producto"
                     value={name}
-                    onChange={e => setName(e.target.value)}
+                    onChange={e => setName(e.target.value.trimStart())}
                   />
       
                   <Input

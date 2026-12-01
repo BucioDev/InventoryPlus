@@ -613,12 +613,12 @@ export default function EditOrderForm({data}: EditOrderProps){
                         <Input
                             placeholder="Buscar por Codigo de barras"
                             value={barcode}
-                            onChange={e => setBarcode(e.target.value)}
+                            onChange={e => setBarcode(e.target.value.trimStart())}
                         />
                         <Input
                             placeholder="Buscar por Nombre de Producto"
                             value={name}
-                            onChange={e => setName(e.target.value)}
+                            onChange={e => setName(e.target.value.trimStart())}
                         />
                           <Input
                             placeholder="Buscar por localización"
