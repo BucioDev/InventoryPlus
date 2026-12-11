@@ -2,6 +2,7 @@
 import prisma from "@/app/lib/prisma";
 import { NextResponse } from "next/server";
 import { Status } from "@/lib/generated/prisma";
+import { getTijuanaDateString, tijuanaDateToUTC } from "@/app/lib/dateUtils";
 
 export async function GET(req: Request) {
   try {
@@ -17,8 +18,8 @@ export async function GET(req: Request) {
         { status: 400 }
       );
     }
-    const start = new Date(`${startDateParam}T05:00:00`);
-    const end = new Date(`${endDateParam}T22:00:00`);
+    const start = tijuanaDateToUTC(startDateParam, "00:00:00");
+    const end = tijuanaDateToUTC(endDateParam, "23:59:59");
 
     if (
       isNaN(start.getTime()) ||
@@ -117,7 +118,7 @@ export async function GET(req: Request) {
     const dateMap = new Map<string, any>();
 
     for (const shift of shifts) {
-      const shiftDate = shift.startTime.toISOString().slice(0, 10);
+      const shiftDate = getTijuanaDateString(shift.startTime);
 
       if (!dateMap.has(shiftDate)) {
         dateMap.set(shiftDate, new Map());

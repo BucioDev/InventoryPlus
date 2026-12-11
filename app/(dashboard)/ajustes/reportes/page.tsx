@@ -409,6 +409,8 @@ function formatDate(date: Date | undefined) {
   }
 
 
+  
+
   async function printSalesReport(
     type = "all",
     startDate?: string,
@@ -441,6 +443,19 @@ function formatDate(date: Date | undefined) {
   
     const formatDate = (date: string) =>
       new Date(date).toLocaleString("es-MX");
+
+      const formatOnlyDate = (value: string | Date) => {
+        const date = value instanceof Date ? value : new Date(value);
+      
+        if (Number.isNaN(date.getTime())) return "Fecha inválida";
+      
+        return new Intl.DateTimeFormat("es-MX", {
+          timeZone: "America/Tijuana",
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+        }).format(date);
+      };
   
     // =========================
     // 🛒 SALE ITEMS
@@ -695,9 +710,9 @@ function formatDate(date: Date | undefined) {
           <h1>Reporte de Ventas</h1>
   
           <div class="subtitle">
-            ${startDate ? formatDate(startDate) : ""}
+            ${startDate ? formatOnlyDate(startDate) : ""}
             -
-            ${endDate ? formatDate(endDate) : ""}
+            ${endDate ? formatOnlyDate(endDate) : ""}
           </div>
   
           <!-- =========================
@@ -1219,6 +1234,19 @@ async function printShiftSalesReport(
   const formatDate = (date: string) =>
     new Date(date).toLocaleString("es-MX");
 
+    const formatOnlyDate = (value: string | Date) => {
+      const date = value instanceof Date ? value : new Date(value);
+    
+      if (Number.isNaN(date.getTime())) return "Fecha inválida";
+    
+      return new Intl.DateTimeFormat("es-MX", {
+        timeZone: "America/Tijuana",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      }).format(date);
+    };
+
   const renderItems = (items: any[] = []) => `
     <table>
       <thead>
@@ -1423,9 +1451,9 @@ async function printShiftSalesReport(
         <h1>Reporte de Ventas por Turno</h1>
 
         <div class="subtitle">
-          ${startDate ? formatDate(startDate) : ""}
+          ${startDate ? formatOnlyDate(startDate) : ""}
           -
-          ${endDate ? formatDate(endDate) : ""}
+          ${endDate ? formatOnlyDate(endDate) : ""}
         </div>
 
         ${data.map((day: any) => `

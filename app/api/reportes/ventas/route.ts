@@ -1,6 +1,7 @@
 import prisma from "@/app/lib/prisma";
 import { NextResponse } from "next/server";
 import { Status } from "@/lib/generated/prisma";
+import { getTijuanaDateString, tijuanaDateToUTC } from "@/app/lib/dateUtils";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -17,11 +18,8 @@ export async function GET(req: Request) {
 
   // ✅ Normalize date range (FULL DAY)
   if (startDateParam && endDateParam) {
-    start = new Date(startDateParam);
-    start.setHours(0, 0, 0, 0);
-
-    end = new Date(endDateParam);
-    end.setHours(23, 59, 59, 999);
+    start = tijuanaDateToUTC(startDateParam, "00:00:00");
+    end = tijuanaDateToUTC(endDateParam, "23:59:59");
   }
 
   // 🔍 Base filters
@@ -254,9 +252,16 @@ if (type === "byUser" || type === "all") {
       let key: string;
 
       if (groupByTime === "hour") {
-        key = order.sellDate.toISOString().slice(0, 13); // hourly
+        key = new Intl.DateTimeFormat("sv-SE", {
+          timeZone: "America/Tijuana",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          hourCycle: "h23",
+        }).format(order.sellDate).replace(" ", "T");
       } else {
-        key = order.sellDate.toISOString().split("T")[0]; // daily
+        key = getTijuanaDateString(order.sellDate); // daily
       }
 
       salesMap[key] = (salesMap[key] || 0) + order.total;
