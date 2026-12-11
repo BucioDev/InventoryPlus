@@ -12,7 +12,6 @@ export async function GET(req: Request) {
 
   const startDateParam = searchParams.get("startDate");
   const endDateParam = searchParams.get("endDate");
-
   let start: Date | undefined;
   let end: Date | undefined;
 

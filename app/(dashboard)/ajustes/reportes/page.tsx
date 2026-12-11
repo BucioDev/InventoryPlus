@@ -54,9 +54,21 @@ function formatDate(date: Date | undefined) {
     const [usuarios, setUsuarios] = useState<User[]>([]);
   
     const [selectedUser, setSelectedUser] = useState<string>("all");
-    const [selectedLocation, setSelectedLocation] = useState<string>("all");
+    const [selectedLocation, setSelectedLocation] = useState<string>("all"); 
+    //invetory state
     const [selectedLocation2, setSelectedLocation2] = useState<string>("all");
   
+    // shift states
+    const [shiftOpen, setShiftOpen] = useState(false);
+    const [shiftOpen2, setShiftOpen2] = useState(false);
+
+    const [shiftStartDate, setShiftStartDate] = useState<Date | undefined>(new Date());
+    const [shiftEndDate, setShiftEndDate] = useState<Date | undefined>(new Date());
+
+    const [shiftMonth1, setShiftMonth1] = useState<Date | undefined>(new Date());
+    const [shiftMonth2, setShiftMonth2] = useState<Date | undefined>(new Date());
+    const [selectedShiftUser, setSelectedShiftUser] = useState("all");
+
     useEffect(() => {
       const fetchSucursales = async () => {
         const res = await fetch("/api/sucursales");
@@ -239,18 +251,9 @@ function formatDate(date: Date | undefined) {
           </CardContent>
   
           <CardFooter>
-            <Button
-              className="mt-6 w-full"
-              onClick={() => {
-                printSalesReport(
-                  type,
-                  startDate?.toISOString(),
-                  endDate?.toISOString(),
-                  selectedUser,
-                  selectedLocation
-                );
-              }}
-            >
+            <Button className="mt-6 w-full"
+              onClick={() => { printSalesReport( type, startDate?.toISOString(), endDate?.toISOString(),
+                  selectedUser, selectedLocation );}}>
               Generar Reporte
             </Button>
           </CardFooter>
@@ -285,17 +288,125 @@ function formatDate(date: Date | undefined) {
               </CardContent>
               <CardFooter>
                 <Button className="mt-6 w-full"
-                onClick={() =>{
-                  printInventarioReport(selectedLocation2)
-                }}>
+                onClick={() =>{ printInventarioReport(selectedLocation2)}}>
                   Generar reporte de faltas en stock</Button>
               </CardFooter>
         </Card>
+
+        
+        <Card className="mt-5">
+  <CardHeader>
+    <CardTitle>Reportes de Turnos</CardTitle>
+    <CardDescription>
+      Generar reportes de ventas agrupados por usuario y día.
+    </CardDescription>
+  </CardHeader>
+
+  <CardContent>
+    <div className="flex flex-col gap-5">
+
+      {/* SHIFT START DATE */}
+      <div className="flex flex-col gap-2">
+        <Label>Fecha de inicio</Label>
+
+        <Popover open={shiftOpen} onOpenChange={setShiftOpen}>
+          <PopoverTrigger asChild>
+            <Button variant="outline" className="justify-start">
+              <CalendarIcon className="mr-2 size-4" />
+              {formatDate(shiftStartDate) || "Seleccionar fecha"}
+            </Button>
+          </PopoverTrigger>
+
+          <PopoverContent className="w-auto p-0" align="start">
+            <Calendar
+              mode="single"
+              selected={shiftStartDate}
+              month={shiftMonth1}
+              onMonthChange={setShiftMonth1}
+              onSelect={(date) => {
+                setShiftStartDate(date);
+                setShiftOpen(false);
+              }}
+            />
+          </PopoverContent>
+        </Popover>
+      </div>
+
+      {/* SHIFT END DATE */}
+      <div className="flex flex-col gap-2">
+        <Label>Fecha final</Label>
+
+        <Popover open={shiftOpen2} onOpenChange={setShiftOpen2}>
+          <PopoverTrigger asChild>
+            <Button variant="outline" className="justify-start">
+              <CalendarIcon className="mr-2 size-4" />
+              {formatDate(shiftEndDate) || "Seleccionar fecha"}
+            </Button>
+          </PopoverTrigger>
+
+          <PopoverContent className="w-auto p-0" align="start">
+            <Calendar
+              mode="single"
+              selected={shiftEndDate}
+              month={shiftMonth2}
+              onMonthChange={setShiftMonth2}
+              onSelect={(date) => {
+                setShiftEndDate(date);
+                setShiftOpen2(false);
+              }}
+            />
+          </PopoverContent>
+        </Popover>
+      </div>
+
+      {/* USER FILTER */}
+      <div className="flex flex-col gap-2">
+        <Label>Usuario (Opcional)</Label>
+
+        <Select
+          onValueChange={setSelectedShiftUser}
+          defaultValue="all"
+        >
+          <SelectTrigger>
+            <SelectValue placeholder="Todos los usuarios" />
+          </SelectTrigger>
+
+          <SelectContent>
+            <SelectItem value="all">Todos</SelectItem>
+
+            {usuarios.map((usuario) => (
+              <SelectItem key={usuario.id} value={usuario.id}>
+                {usuario.firstName} {usuario.lastName}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+    </div>
+  </CardContent>
+
+  <CardFooter>
+    <Button className="mt-6 w-full" disabled={!shiftStartDate || !shiftEndDate || shiftStartDate > shiftEndDate}
+      onClick={() => { printShiftSalesReport( toLocalDateParam(shiftStartDate!), toLocalDateParam(shiftEndDate!), selectedShiftUser);}}>
+      Generar reporte de turnos
+    </Button>
+  </CardFooter>
+</Card>
         </div>
       </>
     )
   }
 
+
+
+  function toLocalDateParam(date: Date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+  
+    return `${year}-${month}-${day}`;
+  }
 
 
   async function printSalesReport(
@@ -1076,3 +1187,277 @@ async function printInventarioReport(
   
     printWindow.print();
   }
+
+
+
+async function printShiftSalesReport(
+  startDate?: string,
+  endDate?: string,
+  user = "all"
+) {
+  const url = new URL("/api/reportes/turnos", window.location.origin);
+
+  if (startDate) url.searchParams.set("startDate", startDate);
+  if (endDate) url.searchParams.set("endDate", endDate);
+
+  url.searchParams.set("user", user);
+
+  const response = await fetch(url);
+
+  if (!response.ok) {
+    throw new Error("Error al obtener el reporte de turnos");
+  }
+
+  const data = await response.json();
+
+  const formatCurrency = (value: number) =>
+    new Intl.NumberFormat("es-MX", {
+      style: "currency",
+      currency: "MXN",
+    }).format(value);
+
+  const formatDate = (date: string) =>
+    new Date(date).toLocaleString("es-MX");
+
+  const renderItems = (items: any[] = []) => `
+    <table>
+      <thead>
+        <tr>
+          <th>Producto</th>
+          <th>Código</th>
+          <th>Cantidad</th>
+          <th>Precio</th>
+          <th>Subtotal</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${items.map(item => `
+          <tr>
+            <td>${item.description}</td>
+            <td>${item.barcode}</td>
+            <td>${item.quantity}</td>
+            <td>${formatCurrency(item.priceAtSale)}</td>
+            <td>${formatCurrency(item.subtotal)}</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+
+  const renderShifts = (shifts: any[]) =>
+    shifts.map(shift => `
+      <div class="shift">
+        <h4>Turno</h4>
+
+        <p>
+          <strong>Inicio:</strong>
+          ${formatDate(shift.startTime)}
+        </p>
+
+        <p>
+          <strong>Finalización:</strong>
+          ${shift.endTime
+            ? formatDate(shift.endTime)
+            : "Turno abierto"}
+        </p>
+
+        <div class="summary">
+          <div>
+            <strong>Ventas</strong>
+            <p>${formatCurrency(shift.totalSales)}</p>
+          </div>
+          <div>
+            <strong>Órdenes</strong>
+            <p>${shift.totalOrders}</p>
+          </div>
+        </div>
+
+        ${shift.breakdown.map((sale: any) => `
+          <div class="sale">
+            <div class="sale-header">
+              <strong>${sale.nickname || `Venta #${sale.id}`}</strong>
+              <strong>${formatCurrency(sale.total)}</strong>
+            </div>
+
+            <p>
+              <strong>Fecha:</strong>
+              ${sale.date ? formatDate(sale.date) : "Sin fecha"}
+            </p>
+
+            <p>
+              <strong>Método de pago:</strong>
+              ${sale.paymentmethod ?? "No especificado"}
+            </p>
+
+            ${renderItems(sale.items)}
+          </div>
+        `).join("")}
+      </div>
+    `).join("");
+
+  const printWindow = window.open("", "_blank");
+
+  if (!printWindow) return;
+
+  printWindow.document.write(`
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <title>Reporte de Turnos</title>
+
+        <style>
+          * {
+            box-sizing: border-box;
+          }
+
+          body {
+            font-family: Arial, sans-serif;
+            padding: 30px;
+            font-size: 13px;
+            color: #111;
+          }
+
+          h1 {
+            text-align: center;
+          }
+
+          .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+          }
+
+          h2 {
+            border-bottom: 2px solid #ddd;
+            padding-bottom: 8px;
+            margin-top: 35px;
+          }
+
+          h3 {
+            margin-top: 25px;
+          }
+
+          h4 {
+            margin-bottom: 10px;
+          }
+
+          .user {
+            margin-bottom: 30px;
+          }
+
+          .shift {
+            border: 1px solid #ddd;
+            padding: 15px;
+            margin: 15px 0;
+            page-break-inside: auto;
+          }
+
+          .summary {
+            display: flex;
+            gap: 30px;
+            background: #f5f5f5;
+            padding: 12px;
+            margin: 15px 0;
+          }
+
+          .summary p {
+            font-size: 17px;
+            font-weight: bold;
+            margin: 5px 0;
+          }
+
+          .sale {
+            margin: 20px 0;
+            page-break-inside: avoid;
+          }
+
+          .sale-header {
+            display: flex;
+            justify-content: space-between;
+            background: #eee;
+            padding: 10px;
+          }
+
+          table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 11px;
+          }
+
+          th, td {
+            border: 1px solid #ddd;
+            padding: 7px;
+            text-align: left;
+          }
+
+          th {
+            background: #f5f5f5;
+          }
+
+          .daily-total {
+            text-align: right;
+            font-size: 17px;
+            font-weight: bold;
+            border-top: 2px solid #111;
+            padding: 15px;
+          }
+
+          @media print {
+            body {
+              padding: 10px;
+            }
+
+            thead {
+              display: table-header-group;
+            }
+
+            tr {
+              page-break-inside: avoid;
+            }
+          }
+        </style>
+      </head>
+
+      <body>
+        <h1>Reporte de Ventas por Turno</h1>
+
+        <div class="subtitle">
+          ${startDate ? formatDate(startDate) : ""}
+          -
+          ${endDate ? formatDate(endDate) : ""}
+        </div>
+
+        ${data.map((day: any) => `
+          <section>
+            <h2>Fecha: ${day.date}</h2>
+
+            ${day.users.map((user: any) => `
+              <div class="user">
+                <h3>${user.user}</h3>
+
+                <p>
+                  <strong>Total del usuario:</strong>
+                  ${formatCurrency(user.totalSales)}
+                  |
+                  ${user.totalOrders} órdenes
+                </p>
+
+                ${renderShifts(user.shifts)}
+              </div>
+            `).join("")}
+
+            <div class="daily-total">
+              TOTAL DEL DÍA:
+              ${formatCurrency(day.totalSales)}
+            </div>
+          </section>
+        `).join("")}
+
+      </body>
+    </html>
+  `);
+
+  printWindow.document.close();
+  printWindow.print();
+}
