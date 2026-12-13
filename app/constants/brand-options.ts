@@ -201,6 +201,7 @@ export const BRAND_OPTIONS = [
   "VENTO Lithium 4.0",
   "VENTO M1 200",
   "VENTO NITROX300",
+  "VENTO NITROX 200",
   "VENTO Nitrox 250",
   "VENTO OVNI 170",
   "VENTO Phantom 170 S",
