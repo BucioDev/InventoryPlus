@@ -360,7 +360,7 @@ export async function editProduct(prevState: any, formData:FormData){
 
     const session = await getSesion();
 
-    if (session.role !== "admin" && session.role !== "user") {
+    if (session.role !== "admin" && session.role !== "user" && session.role !== "supervisor") {
     redirect("/");
     }
 
@@ -428,7 +428,7 @@ export async function AddStock(formData: FormData) {
 
     const session = await getSesion();
 
-    if (session.role !== "admin" && session.role !== "user") {
+    if (session.role !== "admin" && session.role !== "user" && session.role !== "supervisor") {
     redirect("/");
     }
 
@@ -456,7 +456,7 @@ export async function TranferStock(formData: FormData){
     
     const session = await getSesion();
 
-    if (session.role !== "admin" && session.role !== "user") {
+    if (session.role !== "admin" && session.role !== "user" && session.role !== "supervisor") {
     redirect("/");
     }
     const id = formData.get("id") as string;
@@ -496,7 +496,7 @@ export async function copyProduct(formData: FormData){
 
     const session = await getSesion();
 
-    if (session.role !== "admin" && session.role !== "user") {
+    if (session.role !== "admin" && session.role !== "user" && session.role !== "supervisor") {
     redirect("/");
     }
 
@@ -1400,7 +1400,7 @@ export async function MarkAsRead(formData:FormData){
 export async function createClient(prevState: any, formData: FormData) {
     const session = await getSesion();
 
-    if (session.role !== "admin") {
+    if (session.role !== "admin" && session.role !== "supervisor") {
         redirect("/");
     }
 
@@ -1450,7 +1450,7 @@ export async function editClient(prevState: unknown, formData: FormData){
 
     const session = await getSesion();
 
-    if (session.role !== "admin") {
+    if (session.role !== "admin" && session.role !== "supervisor") {
     redirect("/");
     }
 
